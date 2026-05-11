@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,15 +14,19 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color // Only the UI Color is imported now!
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import java.io.ByteArrayInputStream
 import android.content.ContentValues
 import android.content.Context
@@ -30,13 +35,54 @@ import android.os.Environment
 import java.io.OutputStream
 
 class MainActivity : ComponentActivity() {
+
+    // State to track if the UI should be visible or shielded
+    private var isAppVisible by mutableStateOf(true)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        //OWASP MASVS practice: Blind any screen recorders, RATs, or screenshots; also cats are cool and stuff don't you think?
+        //Basically this must execute before the UI is drawn.
+        window.setFlags(
+            android.view.WindowManager.LayoutParams.FLAG_SECURE,
+            android.view.WindowManager.LayoutParams.FLAG_SECURE
+        )
+
+        // Observe lifecycle changes to toggle the Privacy Shield
+        val observer = LifecycleEventObserver { _, event ->
+            isAppVisible = when (event) {
+                Lifecycle.Event.ON_RESUME -> true
+                Lifecycle.Event.ON_PAUSE -> false
+                else -> isAppVisible
+            }
+        }
+        lifecycle.addObserver(observer)
+
         enableEdgeToEdge()
         val cryptoManager = CryptoManager()
         setContent {
-            CryptoScreen(cryptoManager)
+            if (isAppVisible) {
+                CryptoScreen(cryptoManager)
+            } else {
+                PrivacySplash()
+            }
         }
+    }
+}
+
+@Composable
+fun PrivacySplash() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF121212)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "🛡️ Privacy Shield Active",
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color.Gray
+        )
     }
 }
 
